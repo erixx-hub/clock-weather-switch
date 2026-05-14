@@ -8,13 +8,49 @@ function formatTimeAndDate() {
     return GLib.DateTime.new_now_local().format('%a %d.%m. %H:%M');
 }
 
+const WEATHER_CODE_ICONS = {
+    0: '☀️',
+    1: '🌤️',
+    2: '⛅',
+    3: '☁️',
+    45: '🌫️',
+    48: '🌫️',
+    51: '🌦️',
+    53: '🌦️',
+    55: '🌧️',
+    56: '🌧️',
+    57: '🌧️',
+    61: '🌦️',
+    63: '🌧️',
+    65: '🌧️',
+    66: '🌧️',
+    67: '🌧️',
+    71: '🌨️',
+    73: '🌨️',
+    75: '❄️',
+    77: '🌨️',
+    80: '🌦️',
+    81: '🌧️',
+    82: '🌧️',
+    85: '🌨️',
+    86: '🌨️',
+    95: '⛈️',
+    96: '⛈️',
+    99: '⛈️',
+};
+
 export default class ClockWeatherExtension extends Extension {
     enable() {
-        // Review Punkt 2: Keine ID mehr nötig, da in metadata.json definiert
         this._settings = this.getSettings();
         this._httpSession = new Soup.Session();
-        this._weatherCache = { text: '–°C', icon: '☁️' };
+        this._weatherCache = null;
         this._showWeather = false;
+        this._settingsChangedIds = [
+            this._settings.connect('changed::interval-seconds', () => this._restartSwitchTimer()),
+            this._settings.connect('changed::refresh-requested', () => this._updateWeather()),
+            this._settings.connect('changed::latitude', () => this._updateWeather()),
+            this._settings.connect('changed::longitude', () => this._updateWeather()),
+        ];
 
         this._dateMenu = Main.panel.statusArea.dateMenu;
         this._label = this._dateMenu?._clockDisplay;
@@ -41,6 +77,12 @@ export default class ClockWeatherExtension extends Extension {
             GLib.source_remove(this._switchTimer);
             this._switchTimer = null;
         }
+
+        if (this._settings && this._settingsChangedIds) {
+            for (const id of this._settingsChangedIds)
+                this._settings.disconnect(id);
+            this._settingsChangedIds = null;
+        }
         
         if (this._label) {
             this._label.text = formatTimeAndDate();
@@ -58,11 +100,16 @@ export default class ClockWeatherExtension extends Extension {
         this._settings = null;
     }
 
-    async _updateWeather() {
+    _updateWeather() {
         if (!this._settings || !this._httpSession) return;
         const lat = this._settings.get_double('latitude');
         const lon = this._settings.get_double('longitude');
-        if (lat === 0 && lon === 0) return;
+        if (lat === 0 && lon === 0) {
+            this._weatherCache = null;
+            if (this._showWeather && this._label)
+                this._label.text = this._getNextText();
+            return;
+        }
 
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`;
         try {
@@ -75,9 +122,13 @@ export default class ClockWeatherExtension extends Extension {
                     const data = JSON.parse(decoder.decode(bytes.get_data()));
                     const cw = data?.current_weather;
                     if (cw) {
-                        this._weatherCache.text = `${Math.round(cw.temperature)}°C`;
-                        const codes = { 0: '☀️', 1: '⛅', 2: '⛅', 3: '☁️' };
-                        this._weatherCache.icon = codes[cw.weathercode] || '☁️';
+                        this._weatherCache = {
+                            text: `${Math.round(cw.temperature)}°C`,
+                            icon: WEATHER_CODE_ICONS[cw.weathercode] || '☁️',
+                        };
+
+                        if (this._showWeather && this._label)
+                            this._label.text = this._getNextText();
                     }
                 } catch (e) {}
             });
@@ -97,7 +148,11 @@ export default class ClockWeatherExtension extends Extension {
     }
 
     _getNextText() {
-        if (this._showWeather) return `${this._weatherCache.icon} ${this._weatherCache.text}`;
+        if (this._showWeather && this._weatherCache)
+            return `${this._weatherCache.icon} ${this._weatherCache.text}`;
+
+        if (this._showWeather)
+            return '☁️ Set location';
         
         let prefix = '';
         if (this._settings && this._settings.get_boolean('show-clock-icon')) {
@@ -112,7 +167,6 @@ export default class ClockWeatherExtension extends Extension {
         this._label.ease({
             translation_y: -12, opacity: 0, duration: 160,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-            // Review Punkt 3: onComplete -> onStopped
             onStopped: () => {
                 if (!this._label) return;
                 this._label.text = text;

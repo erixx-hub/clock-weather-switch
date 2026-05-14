@@ -6,14 +6,13 @@ import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/
 
 export default class ClockWeatherPrefs extends ExtensionPreferences {
     fillPreferencesWindow(window) {
-        // Review Punkt 2: ID entfernt
         const settings = this.getSettings();
         const page = new Adw.PreferencesPage();
         const group = new Adw.PreferencesGroup({ title: 'Settings' });
 
         const intervalRow = new Adw.ActionRow({ title: 'Switch interval (seconds)' });
         const intervalSpin = new Gtk.SpinButton({
-            adjustment: new Gtk.Adjustment({ lower: 2, upper: 120, step_increment: 1 }),
+            adjustment: new Gtk.Adjustment({ lower: 2, upper: 900, step_increment: 1, page_increment: 30 }),
             valign: Gtk.Align.CENTER,
         });
         intervalSpin.set_value(settings.get_int('interval-seconds'));
@@ -44,11 +43,29 @@ export default class ClockWeatherPrefs extends ExtensionPreferences {
         detectedRow.add_suffix(detectedLabel);
         group.add(detectedRow);
 
+        const refreshRow = new Adw.ActionRow({ title: 'Weather' });
+        const refreshButton = new Gtk.Button({
+            icon_name: 'view-refresh-symbolic',
+            tooltip_text: 'Refresh weather now',
+            valign: Gtk.Align.CENTER,
+        });
+        refreshButton.connect('clicked', () => {
+            settings.set_int('refresh-requested', settings.get_int('refresh-requested') + 1);
+        });
+        refreshRow.add_suffix(refreshButton);
+        group.add(refreshRow);
+
         let debounceId = 0;
         const doLookup = () => {
             const query = locationEntry.text.trim();
             settings.set_string('location-query', query);
-            if (!query) return;
+            if (!query) {
+                settings.set_string('location-label', '');
+                settings.set_double('latitude', 0);
+                settings.set_double('longitude', 0);
+                detectedLabel.label = '—';
+                return;
+            }
 
             detectedLabel.label = 'Searching…';
             const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&format=json`;
@@ -65,9 +82,17 @@ export default class ClockWeatherPrefs extends ExtensionPreferences {
                         settings.set_string('location-label', label);
                         settings.set_double('latitude', r.latitude);
                         settings.set_double('longitude', r.longitude);
+                        settings.set_int('refresh-requested', settings.get_int('refresh-requested') + 1);
                         detectedLabel.label = label;
+                    } else {
+                        settings.set_string('location-label', '');
+                        settings.set_double('latitude', 0);
+                        settings.set_double('longitude', 0);
+                        detectedLabel.label = 'No location found';
                     }
-                } catch (e) {}
+                } catch (e) {
+                    detectedLabel.label = 'Network error';
+                }
                 finally { session.abort(); }
             });
         };

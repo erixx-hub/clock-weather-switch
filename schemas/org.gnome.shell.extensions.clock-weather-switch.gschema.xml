@@ -9,7 +9,7 @@
       <default>8</default>
       <summary>Switch interval</summary>
       <description>Seconds between switching time and weather.</description>
-      <range min="2" max="120"/>
+      <range min="2" max="900"/>
     </key>
 
     <!-- Uhr-Icon -->
@@ -46,6 +46,11 @@
       <description>Longitude of the selected location.</description>
     </key>
 
+    <key name="refresh-requested" type="i">
+      <default>0</default>
+      <summary>Weather refresh request counter</summary>
+      <description>Counter incremented by preferences to request an immediate weather refresh.</description>
+    </key>
+
   </schema>
 </schemalist>
-
