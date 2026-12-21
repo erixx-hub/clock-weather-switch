@@ -1,0 +1,67 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Clock Weather Switch 6\n"
+"Language: de\n"
+"PO-Revision-Date: 2026-12-21 20:50+0100\n"
+"Last-Translator: Clock Weather Switch contributors\n"
+"Language-Team: German\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Set location"
+msgstr "Ort festlegen"
+
+msgid "Display"
+msgstr "Anzeige"
+
+msgid "Weather"
+msgstr "Wetter"
+
+msgid "Clock duration (seconds)"
+msgstr "Uhr anzeigen (Sekunden)"
+
+msgid "Weather duration (seconds)"
+msgstr "Wetter anzeigen (Sekunden)"
+
+msgid "Transition"
+msgstr "Übergang"
+
+msgid "Slide"
+msgstr "Schieben"
+
+msgid "Fade"
+msgstr "Überblenden"
+
+msgid "None"
+msgstr "Ohne Animation"
+
+msgid "Show clock icon"
+msgstr "Uhrsymbol anzeigen"
+
+msgid "City"
+msgstr "Stadt"
+
+msgid "Detected location"
+msgstr "Erkannter Ort"
+
+msgid "Refresh weather now"
+msgstr "Wetter jetzt aktualisieren"
+
+msgid "Temperature unit"
+msgstr "Temperatureinheit"
+
+msgid "Celsius (°C)"
+msgstr "Celsius (°C)"
+
+msgid "Fahrenheit (°F)"
+msgstr "Fahrenheit (°F)"
+
+msgid "No location found"
+msgstr "Kein Ort gefunden"
+
+msgid "Searching…"
+msgstr "Suche läuft…"
+
+msgid "Network error"
+msgstr "Netzwerkfehler"

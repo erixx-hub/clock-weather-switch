@@ -7,9 +7,40 @@
     <!-- Wechselintervall -->
     <key name="interval-seconds" type="i">
       <default>8</default>
-      <summary>Switch interval</summary>
-      <description>Seconds between switching time and weather.</description>
+      <summary>Legacy switch interval</summary>
+      <description>Fallback for users who set a shared interval before version 6.</description>
       <range min="2" max="900"/>
+    </key>
+
+    <key name="clock-seconds" type="i">
+      <default>10</default>
+      <summary>Clock duration in seconds</summary>
+      <range min="2" max="900"/>
+    </key>
+
+    <key name="weather-seconds" type="i">
+      <default>4</default>
+      <summary>Weather duration in seconds</summary>
+      <range min="2" max="900"/>
+    </key>
+
+    <key name="animation" type="s">
+      <choices>
+        <choice value="slide"/>
+        <choice value="fade"/>
+        <choice value="none"/>
+      </choices>
+      <default>'slide'</default>
+      <summary>Transition between clock and weather</summary>
+    </key>
+
+    <key name="temperature-unit" type="s">
+      <choices>
+        <choice value="celsius"/>
+        <choice value="fahrenheit"/>
+      </choices>
+      <default>'celsius'</default>
+      <summary>Temperature unit</summary>
     </key>
 
     <!-- Uhr-Icon -->

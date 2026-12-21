@@ -1,0 +1,15 @@
+# Ignoriere die kompilierte Schema-Datei
+gschemas.compiled
+schemas/gschemas.compiled
+
+# Falls dein Editor temporäre Dateien erstellt (optional)
+*.swp
+*~
+.DS_Store
+
+# Generated message catalogs
+/locale/
+
+# Local packages and Python bytecode
+*.zip
+__pycache__/

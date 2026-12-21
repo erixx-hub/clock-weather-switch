@@ -1,112 +1,141 @@
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import Soup from 'gi://Soup';
-import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+import {durationSeconds} from './display.js';
+import {OpenMeteoClient} from './openMeteo.js';
 
 export default class ClockWeatherPrefs extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
         const page = new Adw.PreferencesPage();
-        const group = new Adw.PreferencesGroup({ title: 'Settings' });
+        const _ = this.gettext.bind(this);
+        const display = new Adw.PreferencesGroup({title: _('Display')});
+        const weather = new Adw.PreferencesGroup({title: _('Weather')});
 
-        const intervalRow = new Adw.ActionRow({ title: 'Switch interval (seconds)' });
-        const intervalSpin = new Gtk.SpinButton({
-            adjustment: new Gtk.Adjustment({ lower: 2, upper: 900, step_increment: 1, page_increment: 30 }),
-            valign: Gtk.Align.CENTER,
+        const addDuration = (key, title) => {
+            const row = Adw.SpinRow.new_with_range(2, 900, 1);
+            row.title = title;
+            row.value = durationSeconds(settings, key);
+            row.connect('notify::value', () => settings.set_int(key, Math.round(row.value)));
+            display.add(row);
+        };
+        addDuration('clock-seconds', _('Clock duration (seconds)'));
+        addDuration('weather-seconds', _('Weather duration (seconds)'));
+
+        const addChoice = (group, key, title, choices) => {
+            const values = Object.keys(choices);
+            const row = new Adw.ComboRow({
+                title,
+                model: Gtk.StringList.new(Object.values(choices)),
+                selected: values.indexOf(settings.get_string(key)),
+            });
+            row.connect('notify::selected', () => settings.set_string(key, values[row.selected]));
+            group.add(row);
+        };
+        addChoice(display, 'animation', _('Transition'), {
+            slide: _('Slide'), fade: _('Fade'), none: _('None'),
         });
-        intervalSpin.set_value(settings.get_int('interval-seconds'));
-        intervalSpin.connect('value-changed', () => {
-            settings.set_int('interval-seconds', intervalSpin.get_value_as_int());
+
+        const iconRow = new Adw.SwitchRow({title: _('Show clock icon')});
+        settings.bind('show-clock-icon', iconRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        display.add(iconRow);
+
+        const locationEntry = new Adw.EntryRow({
+            title: _('City'),
+            text: settings.get_user_value('location-query')?.deepUnpack() ?? '',
         });
-        intervalRow.add_suffix(intervalSpin);
-        group.add(intervalRow);
+        weather.add(locationEntry);
 
-        const iconRow = new Adw.ActionRow({ title: 'Show clock icon' });
-        const iconSwitch = new Gtk.Switch({ valign: Gtk.Align.CENTER, active: settings.get_boolean('show-clock-icon') });
-        iconSwitch.connect('notify::active', () => {
-            settings.set_boolean('show-clock-icon', iconSwitch.active);
+        const detectedRow = new Adw.ActionRow({
+            title: _('Detected location'),
+            subtitle: settings.get_string('location-label') || '—',
+            use_markup: false,
         });
-        iconRow.add_suffix(iconSwitch);
-        group.add(iconRow);
-
-        const locationRow = new Adw.ActionRow({ title: 'Location (city)' });
-        const locationEntry = new Gtk.Entry({
-            valign: Gtk.Align.CENTER, hexpand: true,
-            text: settings.get_string('location-query') || '',
-        });
-        locationRow.add_suffix(locationEntry);
-        group.add(locationRow);
-
-        const detectedLabel = new Gtk.Label({ xalign: 1, label: settings.get_string('location-label') || '—' });
-        const detectedRow = new Adw.ActionRow({ title: 'Detected Location' });
-        detectedRow.add_suffix(detectedLabel);
-        group.add(detectedRow);
-
-        const refreshRow = new Adw.ActionRow({ title: 'Weather' });
         const refreshButton = new Gtk.Button({
             icon_name: 'view-refresh-symbolic',
-            tooltip_text: 'Refresh weather now',
+            tooltip_text: _('Refresh weather now'),
             valign: Gtk.Align.CENTER,
         });
         refreshButton.connect('clicked', () => {
             settings.set_int('refresh-requested', settings.get_int('refresh-requested') + 1);
         });
-        refreshRow.add_suffix(refreshButton);
-        group.add(refreshRow);
+        detectedRow.add_suffix(refreshButton);
+        weather.add(detectedRow);
+        addChoice(weather, 'temperature-unit', _('Temperature unit'), {
+            celsius: _('Celsius (°C)'), fahrenheit: _('Fahrenheit (°F)'),
+        });
 
+        const client = new OpenMeteoClient();
+        // Only batch location changes. The other controls apply immediately.
+        const locationSettings = this.getSettings();
+        locationSettings.delay();
         let debounceId = 0;
+        const cancelLookup = () => {
+            if (debounceId) {
+                GLib.Source.remove(debounceId);
+                debounceId = 0;
+            }
+            client.cancel();
+        };
+
+        const saveLocation = (query, place) => {
+            const label = place ? [place.name, place.country].filter(Boolean).join(', ') : '';
+            locationSettings.set_string('location-query', query);
+            locationSettings.set_string('location-label', label);
+            locationSettings.set_double('latitude', place?.latitude ?? 0);
+            locationSettings.set_double('longitude', place?.longitude ?? 0);
+            if (place)
+                locationSettings.set_int('refresh-requested', locationSettings.get_int('refresh-requested') + 1);
+            locationSettings.apply();
+            detectedRow.subtitle = label || (query ? _('No location found') : '—');
+        };
+
         const doLookup = () => {
+            cancelLookup();
             const query = locationEntry.text.trim();
-            settings.set_string('location-query', query);
             if (!query) {
-                settings.set_string('location-label', '');
-                settings.set_double('latitude', 0);
-                settings.set_double('longitude', 0);
-                detectedLabel.label = '—';
+                saveLocation('', null);
                 return;
             }
 
-            detectedLabel.label = 'Searching…';
-            const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&format=json`;
-            const session = new Soup.Session();
-            const message = Soup.Message.new('GET', url);
-            
-            session.send_and_read_async(message, GLib.PRIORITY_DEFAULT, null, (sess, res) => {
-                try {
-                    const bytes = sess.send_and_read_finish(res);
-                    const data = JSON.parse(new TextDecoder().decode(bytes.get_data()));
-                    if (data?.results?.length) {
-                        const r = data.results[0];
-                        const label = `${r.name}, ${r.country}`;
-                        settings.set_string('location-label', label);
-                        settings.set_double('latitude', r.latitude);
-                        settings.set_double('longitude', r.longitude);
-                        settings.set_int('refresh-requested', settings.get_int('refresh-requested') + 1);
-                        detectedLabel.label = label;
-                    } else {
-                        settings.set_string('location-label', '');
-                        settings.set_double('latitude', 0);
-                        settings.set_double('longitude', 0);
-                        detectedLabel.label = 'No location found';
-                    }
-                } catch (e) {
-                    detectedLabel.label = 'Network error';
+            detectedRow.subtitle = _('Searching…');
+            const language = GLib.get_language_names()[0].startsWith('de') ? 'de' : 'en';
+            const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=${language}&format=json`;
+            client.get(url, data => {
+                const place = data?.results?.[0];
+                if (place?.name && Number.isFinite(place.latitude) && Number.isFinite(place.longitude)) {
+                    saveLocation(query, place);
+                } else if (data && !data.error && (data.results?.length === 0 ||
+                    (!data.results && Number.isFinite(data.generationtime_ms)))) {
+                    saveLocation(query, null);
+                } else {
+                    const previous = settings.get_string('location-label');
+                    const message = _('Network error');
+                    detectedRow.subtitle = previous ? `${message} · ${previous}` : message;
                 }
-                finally { session.abort(); }
             });
         };
 
         locationEntry.connect('changed', () => {
-            if (debounceId) GLib.source_remove(debounceId);
+            cancelLookup();
             debounceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
                 debounceId = 0;
                 doLookup();
                 return GLib.SOURCE_REMOVE;
             });
         });
+        locationEntry.connect('entry-activated', doLookup);
+        window.connect('close-request', () => {
+            cancelLookup();
+            client.close();
+            return false;
+        });
 
-        page.add(group);
+        page.add(display);
+        page.add(weather);
         window.add(page);
     }
 }

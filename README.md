@@ -1,35 +1,49 @@
 # Clock Weather Switch
 
-A GNOME Shell extension that replaces the standard clock in the top bar with a weather forecast at regular intervals. It smoothly animates between the current time and the local temperature/weather condition.
+Clock Weather Switch alternates between the GNOME clock and current local weather in the center of the top bar. Version 6 targets GNOME Shell 49, 50 and 51. The settings and panel prompt follow the system language, with German and English available.
 
-## Features
+## What changed in version 6
 
-- 🌤 **Weather & Time:** Alternates between the clock and current weather.
-- 🌍 **Location Search:** Built-in city search using Open-Meteo (no API key required).
-- 🎨 **Animations:** Smooth slide animation when switching.
-- ⚙️ **Customizable:**
-  - Set the switch interval (seconds).
-  - Toggle the clock emoji (🕒).
-  - Define your city manually via search.
+Version 6 adds GNOME 51 support, independent display times, three transition options, German translations, Fahrenheit and day or night icons. It refreshes stale weather after wake or reconnection. The original GNOME clock keeps ticking while the weather is visible.
 
 ## Installation
 
-### From GNOME Extensions
-(Link will follow once published)
+Install [Clock Weather Switch on GNOME Extensions](https://extensions.gnome.org/extension/9076/clock-weather-switch/) or copy the source to `~/.local/share/gnome-shell/extensions/clock-weather-switch@erixx/`. For a manual installation from source, run these commands inside that directory, then log out and back in and enable the extension.
 
-### Manual Installation
-1. Download the source.
-2. Copy the folder to `~/.local/share/gnome-shell/extensions/clock-weather-switch@erixx`.
-3. Restart GNOME Shell (Log out/Login or `Alt`+`F2`, `r`, `Enter` on X11).
-4. Enable the extension using **Extensions Manager** or **GNOME Extensions**.
+```sh
+glib-compile-schemas --strict schemas
+mkdir -p locale/de/LC_MESSAGES
+msgfmt --check po/de.po -o locale/de/LC_MESSAGES/clock-weather-switch.mo
+```
 
-## Configuration
-Open the extension settings to:
-1. Enter your city name (e.g., "Berlin", "New York").
-2. Wait for the location to be detected.
-3. Adjust the switch interval if desired.
+## Settings
+
+- Enter your city and check the detected location. Press Enter to search immediately. Clear the field to remove the location.
+- Choose how long to show the clock and weather separately, from 2 to 900 seconds each. New installations start with 10 seconds for the clock and 4 for weather. A previously saved interval applies to both until you adjust each one.
+- Choose Slide, Fade or None. GNOME's animation settings take precedence, including reduced motion on GNOME 51.
+- Toggle the clock icon. GNOME controls the date, time format and seconds.
+- Choose Celsius or Fahrenheit. Switching units uses the existing reading. Weather symbols follow daylight at the selected location.
+- Use the refresh button beside the detected location to update the weather immediately.
+
+The extension sends city searches and the selected coordinates to [Open-Meteo](https://open-meteo.com/). No API key is needed. It checks the weather every 15 minutes. After wake or network reconnection it requests missing or overdue data. If the service is unavailable, the clock keeps running. Readings older than an hour are skipped.
+
+## Testing and building the release ZIP
+
+Compile the schema and translations as described above. Run these commands from the project root with GJS, GNOME Extensions, gettext, GLib tools and Python 3 installed. The display tests use in-memory settings.
+
+```sh
+gjs -m tests/display.js
+out=$(mktemp -d)
+gnome-extensions pack --out-dir "$out" --extra-source=openMeteo.js --extra-source=display.js \
+    --extra-source=LICENSE --podir=po --gettext-domain=clock-weather-switch \
+    --schema schemas/org.gnome.shell.extensions.clock-weather-switch.gschema.xml .
+python3 tests/release.py "$out/clock-weather-switch@erixx.shell-extension.zip" \
+    --write-upload "$out/clock-weather-switch-gnome-upload.zip"
+echo "$out"
+```
+
+Use `clock-weather-switch-gnome-upload.zip` for submission. The local package keeps the version number for testing. The upload copy omits it because [GNOME assigns the submission number](https://gjs.guide/extensions/overview/anatomy.html#version). Both packages include the schema XML and compiled translations. The packaging check excludes development files and compiled schemas.
 
 ## License
-This project is licensed under the MIT License - see the LICENSE file for details.
 
-Created by **erixx**.
+Created by **erixx**. See [LICENSE](LICENSE) for the MIT license.
