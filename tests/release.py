@@ -61,6 +61,9 @@ def check_release(path, *, upload=False):
         shell = package.read('extension.js').decode()
         require('new St.Icon(' in shell, 'Native panel icon missing')
         cleanup = shell.split('    disable() {', 1)[1].split('\n    }', 1)[0]
+        # Review 80565. A missing clock must never skip unrelated cleanup.
+        require('session-modes' not in metadata, 'Only the default user session is needed')
+        require(not re.search(r'\breturn\b', cleanup), 'Do not return early from disable()')
         for actor in re.findall(r'this\.(\w+) = new St\.\w+\(', shell):
             require(f'this.{actor}.destroy()' in cleanup, f'Missing cleanup for {actor}')
         require('onStopped:' in shell and 'onComplete' not in shell,

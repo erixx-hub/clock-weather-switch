@@ -68,9 +68,6 @@ export default class ClockWeatherExtension extends Extension {
     }
 
     disable() {
-        if (!this._clock)
-            return;
-
         if (this._weatherTimer)
             GLib.Source.remove(this._weatherTimer);
         if (this._switchTimer)
@@ -81,28 +78,44 @@ export default class ClockWeatherExtension extends Extension {
         this._switchTimer = 0;
         this._updateId = 0;
 
-        this._login.disconnect(this._sleepId);
-        this._network.disconnect(this._networkId);
+        if (this._login && this._sleepId)
+            this._login.disconnect(this._sleepId);
+        this._sleepId = 0;
         this._login = null;
+        if (this._network && this._networkId)
+            this._network.disconnect(this._networkId);
+        this._networkId = 0;
         this._network = null;
-        for (const id of this._settingsChangedIds)
-            this._settings.disconnect(id);
+        if (this._settings && this._settingsChangedIds) {
+            for (const id of this._settingsChangedIds)
+                this._settings.disconnect(id);
+        }
         this._settingsChangedIds = null;
         this._settings = null;
-        this._client.close();
+
+        if (this._clock) {
+            if (this._clockId)
+                this._clock.disconnect(this._clockId);
+            this._clock.visible = this._clockWasVisible;
+            this._clock = null;
+        }
+        this._clockId = 0;
+
+        this._client?.close();
         this._client = null;
         this._weather = null;
         this._location = null;
+        this._showWeather = false;
 
-        this._clock.disconnect(this._clockId);
-        this._clock.visible = this._clockWasVisible;
-        this._clock = null;
-        this._display.remove_all_transitions();
-        this._icon.destroy();
+        this._display?.remove_all_transitions();
+        if (this._icon)
+            this._icon.destroy();
         this._icon = null;
-        this._label.destroy();
+        if (this._label)
+            this._label.destroy();
         this._label = null;
-        this._display.destroy();
+        if (this._display)
+            this._display.destroy();
         this._display = null;
     }
 

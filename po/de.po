@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Clock Weather Switch 7\n"
+"Project-Id-Version: Clock Weather Switch 8\n"
 "Language: de\n"
 "PO-Revision-Date: 2026-12-21 20:50+0100\n"
 "Last-Translator: Clock Weather Switch contributors\n"
