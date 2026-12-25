@@ -1,7 +1,7 @@
 // Run from the project directory with gjs -m tests/display.js.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {durationSeconds, formatWeather} from '../display.js';
+import {durationSeconds, formatTemperature, weatherIconName} from '../display.js';
 
 function equal(actual, expected) {
     if (actual !== expected)
@@ -28,18 +28,26 @@ checkTimes(10, 5);
 settings.set_int('weather-seconds', 3);
 checkTimes(10, 3);
 
-const weather = {temperature: 0, weathercode: 0, is_day: 1};
-equal(formatWeather(weather, 'celsius'), '☀️ 0°C');
-weather.is_day = 0;
-equal(formatWeather(weather, 'fahrenheit'), '🌙 32°F');
-weather.temperature = -40;
-weather.weathercode = 61;
-equal(formatWeather(weather, 'fahrenheit'), '🌧️ -40°F');
-weather.temperature = 5.4;
-weather.weathercode = 3;
-equal(formatWeather(weather, 'fahrenheit'), '☁️ 42°F');
-for (const code of [0, 1, 2, 51, 53, 61, 80]) {
-    const night = formatWeather({...weather, weathercode: code}, 'celsius');
-    equal(/[☀🌤⛅🌦]/u.test(night), false);
+equal(formatTemperature(0, 'celsius'), '0°C');
+equal(formatTemperature(0, 'fahrenheit'), '32°F');
+equal(formatTemperature(-40, 'fahrenheit'), '-40°F');
+equal(formatTemperature(5.4, 'fahrenheit'), '42°F');
+equal(formatTemperature(-2.6, 'celsius'), '-3°C');
+
+for (const [name, codes] of [
+    ['clear', [0]],
+    ['few-clouds', [1, 2]],
+    ['overcast', [3, 999]],
+    ['fog', [45, 48]],
+    ['showers-scattered', [51, 53, 61, 80]],
+    ['showers', [55, 56, 57, 63, 65, 66, 67, 81, 82]],
+    ['snow', [71, 73, 75, 77, 85, 86]],
+    ['storm', [95, 96, 99]],
+]) {
+    const night = ['clear', 'few-clouds'].includes(name) ? '-night' : '';
+    for (const weathercode of codes) {
+        equal(weatherIconName({weathercode, is_day: 1}), `weather-${name}-symbolic`);
+        equal(weatherIconName({weathercode, is_day: 0}), `weather-${name}${night}-symbolic`);
+    }
 }
 print('Clock Weather Switch display tests passed');

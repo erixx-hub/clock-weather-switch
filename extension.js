@@ -7,7 +7,7 @@ import {getLoginManager} from 'resource:///org/gnome/shell/misc/loginManager.js'
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {durationSeconds, formatWeather} from './display.js';
+import {durationSeconds, formatTemperature, weatherIconName} from './display.js';
 import {OpenMeteoClient} from './openMeteo.js';
 
 const UPDATE_SECONDS = 900;
@@ -28,10 +28,14 @@ export default class ClockWeatherExtension extends Extension {
         this._showWeather = false;
         this._clock = clock;
         this._clockWasVisible = clock.visible;
-        this._label = new St.Label({style_class: 'clock'});
+        this._display = new St.BoxLayout({style_class: 'clock', style: 'spacing: 0.3em;'});
+        this._icon = new St.Icon({icon_size: 16, y_align: Clutter.ActorAlign.CENTER});
+        this._label = new St.Label();
         this._label.clutter_text.y_align = Clutter.ActorAlign.CENTER;
         this._label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
-        box.insert_child_above(this._label, clock);
+        this._display.add_child(this._icon);
+        this._display.add_child(this._label);
+        box.insert_child_above(this._display, clock);
         clock.hide();
 
         this._clockId = clock.connect('notify::text', () => {
@@ -93,10 +97,13 @@ export default class ClockWeatherExtension extends Extension {
         this._clock.disconnect(this._clockId);
         this._clock.visible = this._clockWasVisible;
         this._clock = null;
-        const label = this._label;
+        this._display.remove_all_transitions();
+        this._icon.destroy();
+        this._icon = null;
+        this._label.destroy();
         this._label = null;
-        label.remove_all_transitions();
-        label.destroy();
+        this._display.destroy();
+        this._display = null;
     }
 
     _weatherAge() {
@@ -166,9 +173,9 @@ export default class ClockWeatherExtension extends Extension {
     }
 
     _resetClock() {
-        this._label.remove_all_transitions();
-        this._label.opacity = 255;
-        this._label.translation_y = 0;
+        this._display.remove_all_transitions();
+        this._display.opacity = 255;
+        this._display.translation_y = 0;
         this._showWeather = false;
         this._render();
         this._restartSwitchTimer();
@@ -194,17 +201,28 @@ export default class ClockWeatherExtension extends Extension {
     }
 
     _render() {
-        const prefix = this._settings.get_boolean('show-clock-icon') ? '🕒 ' : '';
-        if (this._showWeather && this._weather)
-            this._label.text = formatWeather(this._weather.current, this._settings.get_string('temperature-unit'));
-        else if (this._showWeather && !this._location)
-            this._label.text = `☁️ ${this.gettext('Set location')}`;
-        else
-            this._label.text = prefix + this._clock.text;
+        let iconName;
+        if (this._showWeather && this._weather) {
+            const {current} = this._weather;
+            iconName = weatherIconName(current);
+            this._label.text = formatTemperature(current.temperature,
+                this._settings.get_string('temperature-unit'));
+        } else if (this._showWeather && !this._location) {
+            iconName = 'mark-location-symbolic';
+            this._label.text = this.gettext('Set location');
+        } else {
+            iconName = this._settings.get_boolean('show-clock-icon')
+                ? 'preferences-system-time-symbolic' : null;
+            this._label.text = this._clock.text;
+        }
+
+        if (iconName && this._icon.icon_name !== iconName)
+            this._icon.icon_name = iconName;
+        this._icon.visible = Boolean(iconName);
     }
 
     _switchView() {
-        const label = this._label;
+        const display = this._display;
         const animation = this._settings.get_string('animation');
         const switchText = () => {
             this._showWeather = !this._showWeather;
@@ -221,15 +239,15 @@ export default class ClockWeatherExtension extends Extension {
         }
 
         const distance = animation === 'slide' ? 12 : 0;
-        label.ease({
+        display.ease({
             translation_y: -distance, opacity: 0, duration: 160,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             onStopped: finished => {
-                if (!finished || this._label !== label)
+                if (!finished || !this._clock || this._display !== display)
                     return;
                 switchText();
-                label.translation_y = distance;
-                label.ease({
+                display.translation_y = distance;
+                display.ease({
                     translation_y: 0, opacity: 255, duration: 160,
                     mode: Clutter.AnimationMode.EASE_IN_QUAD,
                 });

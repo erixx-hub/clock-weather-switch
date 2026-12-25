@@ -1,8 +1,12 @@
 # Clock Weather Switch
 
-Clock Weather Switch alternates between the GNOME clock and current local weather in the center of the top bar. Version 6 targets GNOME Shell 49, 50 and 51. The settings and panel prompt follow the system language, with German and English available.
+Clock Weather Switch alternates between the GNOME clock and current local weather in the center of the top bar. Version 7 targets GNOME Shell 49, 50 and 51. The settings and panel prompt follow the system language, with German and English available.
 
-## What changed in version 6
+## What changed in version 7
+
+The clock, weather and location prompt now use symbolic icons from the GNOME theme. The icon and text move together. Disabling the extension stops transitions, removes all three display widgets and restores the original clock. This release also uses the unversioned Soup import requested in [GNOME review 80394](https://extensions.gnome.org/review/80394).
+
+## Changes introduced in version 6
 
 Version 6 adds GNOME 51 support, independent display times, three transition options, German translations, Fahrenheit and day or night icons. It refreshes stale weather after wake or reconnection. The original GNOME clock keeps ticking while the weather is visible.
 

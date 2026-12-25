@@ -51,7 +51,18 @@ def check_release(path, *, upload=False):
                     not re.search(r'getSettings\s*\(\s*[^\s)]', code),
                     f'Use the metadata schema in {name}')
             require('new Soup.Session' not in code, f'Use the shared client in {name}')
+        # Review 80394. Shell and prefs share the same unversioned imports.
+        for name in sorted(name for name in FILES if name.endswith('.js')):
+            code = package.read(name).decode()
+            require(not re.search(r'gi://\w+\?version=', code), f'Versioned GI import in {name}')
+            require(not re.search(r'[\u2600-\u27bf\U0001f300-\U0001faff]', code),
+                    f'Use symbolic icons in {name}')
+
         shell = package.read('extension.js').decode()
+        require('new St.Icon(' in shell, 'Native panel icon missing')
+        cleanup = shell.split('    disable() {', 1)[1].split('\n    }', 1)[0]
+        for actor in re.findall(r'this\.(\w+) = new St\.\w+\(', shell):
+            require(f'this.{actor}.destroy()' in cleanup, f'Missing cleanup for {actor}')
         require('onStopped:' in shell and 'onComplete' not in shell,
                 'Check animation cleanup')
         print(f'{path.name} passed release checks for version {version}')

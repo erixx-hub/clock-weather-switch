@@ -2,7 +2,7 @@
   "uuid": "clock-weather-switch@erixx",
   "name": "Clock Weather Switch",
   "description": "Alternates between time and weather in the center clock with customizable timing and transitions. Weather data provided by open-meteo.com.",
-  "version": 6,
+  "version": 7,
   "gettext-domain": "clock-weather-switch",
   "shell-version": ["49", "50", "51"],
   "url": "https://github.com/erixx-hub/clock-weather-switch",

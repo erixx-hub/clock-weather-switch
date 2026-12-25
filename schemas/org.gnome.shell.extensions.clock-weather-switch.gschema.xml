@@ -47,7 +47,7 @@
     <key name="show-clock-icon" type="b">
       <default>true</default>
       <summary>Show clock icon</summary>
-      <description>Whether to show the clock emoji before the time text.</description>
+      <description>Whether to show the clock icon before the time text.</description>
     </key>
 
     <!-- Manuelle Stadt (Suchbegriff) -->

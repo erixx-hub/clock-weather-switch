@@ -5,52 +5,52 @@ export function durationSeconds(settings, key) {
         settings.get_int(key);
 }
 
-const WEATHER_CODE_ICONS = {
-    0: '☀️',
-    1: '🌤️',
-    2: '⛅',
-    3: '☁️',
-    45: '🌫️',
-    48: '🌫️',
-    51: '🌦️',
-    53: '🌦️',
-    55: '🌧️',
-    56: '🌧️',
-    57: '🌧️',
-    61: '🌦️',
-    63: '🌧️',
-    65: '🌧️',
-    66: '🌧️',
-    67: '🌧️',
-    71: '🌨️',
-    73: '🌨️',
-    75: '❄️',
-    77: '🌨️',
-    80: '🌦️',
-    81: '🌧️',
-    82: '🌧️',
-    85: '🌨️',
-    86: '🌨️',
-    95: '⛈️',
-    96: '⛈️',
-    99: '⛈️',
-};
+// Open-Meteo uses WMO codes. Only clear and partly cloudy icons vary by daylight.
+export function weatherIconName({weathercode, is_day}) {
+    const night = is_day === 0;
+    switch (weathercode) {
+    case 0:
+        return night ? 'weather-clear-night-symbolic' : 'weather-clear-symbolic';
+    case 1:
+    case 2:
+        return night ? 'weather-few-clouds-night-symbolic' : 'weather-few-clouds-symbolic';
+    case 45:
+    case 48:
+        return 'weather-fog-symbolic';
+    case 51:
+    case 53:
+    case 61:
+    case 80:
+        return 'weather-showers-scattered-symbolic';
+    case 55:
+    case 56:
+    case 57:
+    case 63:
+    case 65:
+    case 66:
+    case 67:
+    case 81:
+    case 82:
+        return 'weather-showers-symbolic';
+    case 71:
+    case 73:
+    case 75:
+    case 77:
+    case 85:
+    case 86:
+        return 'weather-snow-symbolic';
+    case 95:
+    case 96:
+    case 99:
+        return 'weather-storm-symbolic';
+    case 3:
+    default:
+        return 'weather-overcast-symbolic';
+    }
+}
 
-// Night variants replace all icons containing a sun.
-const NIGHT_ICONS = {
-    0: '🌙',
-    1: '🌙',
-    2: '☁️',
-    51: '🌧️',
-    53: '🌧️',
-    61: '🌧️',
-    80: '🌧️',
-};
-
-export function formatWeather({temperature, weathercode, is_day}, unit) {
-    const nightIcon = is_day === 0 ? NIGHT_ICONS[weathercode] : null;
-    const icon = nightIcon ?? WEATHER_CODE_ICONS[weathercode] ?? '☁️';
+export function formatTemperature(celsius, unit) {
     if (unit === 'fahrenheit')
-        return `${icon} ${Math.round(temperature * 9 / 5 + 32)}°F`;
-    return `${icon} ${Math.round(temperature)}°C`;
+        return `${Math.round(celsius * 9 / 5 + 32)}°F`;
+    return `${Math.round(celsius)}°C`;
 }
